@@ -151,7 +151,7 @@ impl Templates {
             tmpl.render(JinjaValue::from_serialize(&ctx))
                 .map_err(|e| ConvertError::Template {
                     stage: "render document",
-                    message: e.to_string(),
+                    message: failure(&e),
                 })?;
 
         let out = truncate_at_line(&out, limits.max_output_bytes as usize, &mut warnings);
@@ -196,7 +196,7 @@ impl Templates {
                     tmpl.render(JinjaValue::from_serialize(&ctx)).map_err(|e| {
                         ConvertError::Template {
                             stage: "render block",
-                            message: format!("{name}: {e}"),
+                            message: format!("{name}: {}", failure(&e)),
                         }
                     })?
                 }
@@ -371,6 +371,15 @@ fn source_value(si: Option<&StreamInfo>) -> Value {
             "uri": s.url,
         }),
         None => json!({}),
+    }
+}
+
+/// The kind of a render error and its line. The library's detail can hold a
+/// value of the template, and the caller of a tool reads this message.
+fn failure(error: &minijinja::Error) -> String {
+    match error.line() {
+        Some(line) => format!("{} in line {line}", error.kind()),
+        None => error.kind().to_string(),
     }
 }
 

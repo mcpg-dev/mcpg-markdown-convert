@@ -200,6 +200,36 @@ fn templated_output_respects_the_byte_ceiling() {
 }
 
 #[test]
+fn a_render_error_has_a_kind_and_a_line_and_not_a_value() {
+    for (document, blocks, want) in [
+        (
+            Some("\n{{ 86421357 // 0 }}"),
+            &[][..],
+            "invalid operation in line 2",
+        ),
+        (
+            Some("{{ body }}"),
+            &[("table", "{{ 86421357 // 0 }}")][..],
+            "table: invalid operation in line 1",
+        ),
+    ] {
+        let err = Templates::compile(&spec(document, blocks))
+            .unwrap()
+            .render(
+                &doc(),
+                &RenderOptions::default(),
+                &Limits::default(),
+                RenderExtras::default(),
+            )
+            .unwrap_err();
+        assert!(
+            matches!(&err, ConvertError::Template { message, .. } if message == want),
+            "{err}"
+        );
+    }
+}
+
+#[test]
 fn validate_block_names_matches_the_compiler() {
     let mut m = BTreeMap::new();
     m.insert("table".to_owned(), "x".to_owned());
